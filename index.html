@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Tavla Otomasyon</title>
+<style>
+  body { font-family: Arial; margin:20px; }
+  table,th,td { border:1px solid black; border-collapse:collapse; padding:5px; text-align:center; }
+  th { background:#eee; }
+  select { width:100px; }
+  .kral { background:gold; }
+  .prenses { background:pink; }
+  .duble { background:purple; color:white; }
+</style>
+</head>
+<body>
+
+<h2>Tavla Otomasyon</h2>
+
+<table>
+<tr><th>Parti</th><th>1.</th><th>2.</th><th>3.</th><th>4.</th></tr>
+
+<tr>
+<td>1</td>
+<td><select id="p1_1"></select></td>
+<td><select id="p1_2"></select></td>
+<td><select id="p1_3"></select></td>
+<td><select id="p1_4"></select></td>
+</tr>
+
+<tr>
+<td>2</td>
+<td><select id="p2_1"></select></td>
+<td><select id="p2_2"></select></td>
+<td><select id="p2_3"></select></td>
+<td><select id="p2_4"></select></td>
+</tr>
+
+<tr>
+<td>3</td>
+<td><select id="p3_1"></select></td>
+<td><select id="p3_2"></select></td>
+<td><select id="p3_3"></select></td>
+<td><select id="p3_4"></select></td>
+</tr>
+</table>
+
+<br>
+
+<button onclick="hesapla()">Hesapla</button>
+<button onclick="geriAl()">Geri Al</button>
+<button onclick="sifirla()">Sıfırla</button>
+
+<h3>Puan Tablosu</h3>
+<table id="puanTablo"></table>
+
+<h3>İstatistikler</h3>
+<ul id="istatistik"></ul>
+
+<script>
+
+const oyuncular = [
+{isim:"Aykut",toplamPuan:0,kral:0,prenses:0,gecmisPrenses:false,unvan:"",sure:0},
+{isim:"Cihan",toplamPuan:0,kral:0,prenses:0,gecmisPrenses:false,unvan:"",sure:0},
+{isim:"Eser",toplamPuan:0,kral:0,prenses:0,gecmisPrenses:false,unvan:"",sure:0},
+{isim:"Mehmet",toplamPuan:0,kral:0,prenses:0,gecmisPrenses:false,unvan:"",sure:0},
+{isim:"Güngör",toplamPuan:0,kral:0,prenses:0,gecmisPrenses:false,unvan:"",sure:0},
+{isim:"Ömer",toplamPuan:0,kral:0,prenses:0,gecmisPrenses:false,unvan:"",sure:0}
+];
+
+let gecmis = [];
+
+// dropdown doldur
+function doldur(){
+oyuncular.forEach(o=>{
+for(let i=1;i<=3;i++){
+for(let j=1;j<=4;j++){
+let s=document.getElementById(`p${i}_${j}`);
+let opt=document.createElement("option");
+opt.value=o.isim;
+opt.text=o.isim;
+s.add(opt);
+}
+}
+});
+}
+doldur();
+
+function hesapla(){
+
+// geçmiş kaydet
+gecmis.push(JSON.parse(JSON.stringify(oyuncular)));
+
+const partiler=[];
+for(let i=1;i<=3;i++){
+partiler.push({
+birinci:document.getElementById(`p${i}_1`).value,
+ikinci:document.getElementById(`p${i}_2`).value,
+ucuncu:document.getElementById(`p${i}_3`).value,
+dorduncu:document.getElementById(`p${i}_4`).value
+});
+}
+
+// sıfırla (puan ve unvan)
+oyuncular.forEach(o=>{
+o.unvan="NORMAL";
+});
+
+// puan hesapla
+const map={birinci:2,ikinci:1,ucuncu:-1,dorduncu:-2};
+
+partiler.forEach(p=>{
+for(let k in p){
+let o=oyuncular.find(x=>x.isim===p[k]);
+o.toplamPuan+=map[k];
+}
+});
+
+// ünvan hesapla (SADECE 3 partiye göre)
+oyuncular.forEach(o=>{
+
+let siralar=partiler.map(p=>{
+if(p.birinci===o.isim) return 1;
+if(p.ikinci===o.isim) return 2;
+if(p.ucuncu===o.isim) return 3;
+if(p.dorduncu===o.isim) return 4;
+});
+
+if(siralar.every(s=>s<=2)){
+o.unvan="KRAL";
+o.kral++;
+}
+
+else if(siralar.every(s=>s>=3)){
+// önce normal prenses
+o.unvan="PRENSES";
+
+// geçmişten geliyorsa duble
+if(o.gecmisPrenses){
+o.unvan="DUBLE PRENSES";
+}
+
+o.prenses++;
+}
+
+});
+
+// geçmiş prenses güncelle (EN SON)
+oyuncular.forEach(o=>{
+if(o.unvan==="PRENSES" || o.unvan==="DUBLE PRENSES"){
+o.gecmisPrenses=true;
+}
+});
+// MASA KONTROLÜ (oynayanlar)
+const masadakiler = new Set();
+partiler.forEach(p=>{
+  Object.values(p).forEach(isim=>masadakiler.add(isim));
+});
+
+// BU OYUNDA PRENSES OLANLAR
+const buOyunPrensesler = oyuncular
+  .filter(o => o.unvan === "PRENSES" || o.unvan === "DUBLE PRENSES")
+  .map(o => o.isim);
+
+// KURTARMA MEKANİĞİ
+oyuncular.forEach(o => {
+
+  // geçmişten prenses mi
+  if(!o.gecmisPrenses) return;
+
+  // masada mı
+  if(!masadakiler.has(o.isim)) return;
+
+  // bu oyunda zaten prensesse kurtulamaz
+  if(o.unvan === "PRENSES" || o.unvan === "DUBLE PRENSES") return;
+
+  // masada başka prenses var mı
+  const baskaPrensesVar = buOyunPrensesler.some(isim => isim !== o.isim);
+
+  if(baskaPrensesVar){
+    // KURTULUR
+    o.gecmisPrenses = false;
+  }
+
+});
+
+// süre hesapla
+oyuncular.forEach(o=>{
+if(o.unvan.includes("PRENSES")) o.sure=0;
+else o.sure++;
+});
+
+goster();
+}
+
+function geriAl(){
+if(gecmis.length==0) return;
+let onceki=gecmis.pop();
+onceki.forEach((x,i)=>oyuncular[i]=x);
+goster();
+}
+
+function sifirla(){
+
+oyuncular.forEach(o=>{
+o.toplamPuan=0;
+o.kral=0;
+o.prenses=0;
+o.gecmisPrenses=false;
+o.unvan="";
+o.sure=0;
+});
+
+gecmis=[];
+
+for(let i=1;i<=3;i++){
+for(let j=1;j<=4;j++){
+document.getElementById(`p${i}_${j}`).selectedIndex=0;
+}
+}
+
+goster();
+}
+
+function goster(){
+
+let t=document.getElementById("puanTablo");
+t.innerHTML="<tr><th>Oyuncu</th><th>Puan</th><th>Kral</th><th>Prenses</th><th>Ünvan</th></tr>";
+
+oyuncular.forEach(o=>{
+let tr=document.createElement("tr");
+
+tr.innerHTML=`
+<td>${o.isim}</td>
+<td>${o.toplamPuan}</td>
+<td>${o.kral}</td>
+<td>${o.prenses}</td>
+<td>${o.unvan}</td>
+`;
+
+if(o.unvan==="KRAL") tr.className="kral";
+if(o.unvan==="PRENSES") tr.className="prenses";
+if(o.unvan==="DUBLE PRENSES") tr.className="duble";
+
+t.appendChild(tr);
+});
+
+// istatistik
+let i=document.getElementById("istatistik");
+i.innerHTML="";
+
+let kral=oyuncular.filter(o=>o.unvan==="KRAL").map(o=>o.isim);
+let prenses=oyuncular.filter(o=>o.unvan.includes("PRENSES")).map(o=>o.isim);
+
+let maxK=Math.max(...oyuncular.map(o=>o.kral));
+let enK=oyuncular.filter(o=>o.kral===maxK).map(o=>o.isim);
+
+let maxP=Math.max(...oyuncular.map(o=>o.prenses));
+let enP=oyuncular.filter(o=>o.prenses===maxP).map(o=>o.isim);
+
+let enUzun=oyuncular.reduce((a,b)=>a.sure>b.sure?a:b).isim;
+
+i.innerHTML+=`<li>Kral: ${kral.join(", ")||"yok"}</li>`;
+i.innerHTML+=`<li>Prenses: ${prenses.join(", ")||"yok"}</li>`;
+i.innerHTML+=`<li>En çok kral: ${enK.join(", ")}</li>`;
+i.innerHTML+=`<li>En çok prenses: ${enP.join(", ")}</li>`;
+i.innerHTML+=`<li>En uzun prenses olmayan: ${enUzun}</li>`;
+}
+
+</script>
+</body>
+</html>fhes
